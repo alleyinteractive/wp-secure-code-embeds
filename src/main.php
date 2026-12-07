@@ -20,6 +20,7 @@ function main(): void {
 		new Features\Code_Embed_Post_Type(),
 		new Features\Code_Embed_Block_Settings(),
 		new Features\Inject_Head_Content(),
+		new Features\Protect_Body_Code(),
 	);
 
 	/*
