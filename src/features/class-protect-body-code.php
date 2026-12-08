@@ -28,6 +28,14 @@ use Alley\WP\Types\Feature;
  *
  * Blocks rendered outside `the_content`, such as through the REST API or a
  * direct `render_block()` call, are returned as they are.
+ *
+ * Placeholders are random and only resolve during the request that created
+ * them. A `the_content` result that still contains placeholders, from a
+ * nested call or any call while the template buffer is active, must not be
+ * cached and reused in a later request: the embeds in it would silently
+ * disappear. Full-page caches are unaffected because they store the final
+ * output. Placeholders deliberately carry no entry ID, so content authors
+ * cannot write one that outputs an entry's code elsewhere.
  */
 final class Protect_Body_Code implements Feature {
 	/**
