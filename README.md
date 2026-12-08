@@ -4,11 +4,11 @@ Contributors: alleyinteractive
 
 Tags: alleyinteractive, wp-secure-code-embeds
 
-Stable tag: 0.0.0
+Stable tag: 0.1.2
 
-Requires at least: 6.3
+Requires at least: 7.0
 
-Tested up to: 6.7
+Tested up to: 7.1
 
 Requires PHP: 8.4
 
