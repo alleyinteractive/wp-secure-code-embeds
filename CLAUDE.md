@@ -64,14 +64,14 @@ npm run scaffold         # run @alleyinteractive/scaffolder (reads .scaffolder/)
 ```
 `.scaffolder/plugin-feature/` generates a new `Feature` class in `src/features/` plus a matching test in `tests/Feature/`.
 
-**Release:** `npm run release` bumps the version in `wp-secure-code-embeds.php` and pushes; GitHub Actions (`built-release.yml`) compiles and tags a `*-built` branch containing the front-end assets.
+**Release:** `npm run release` bumps the version in `wp-secure-code-embeds.php` and pushes; GitHub Actions (`built-release.yml`) compiles and tags a `*-built` branch containing the front-end assets. Built branches and tags don't include `vendor/` (`skip-composer-install`), so the plugin must be installed with Composer.
 
 ## Architecture
 
 ### Bootstrap flow
 `wp-secure-code-embeds.php` (the WordPress entry file) loads Composer's `vendor/wordpress-autoload.php` (from `alleyinteractive/composer-wordpress-autoloader`, which maps `Alley\WP\Secure_Code_Embeds\` → `src/`), then requires `src/assets.php`, `src/functions.php`, `src/main.php` and calls `main()`.
 
-If `vendor/` is absent but a parent project has already loaded Composer (i.e. the plugin is a Composer dependency), bootstrap continues silently; otherwise an admin notice is shown.
+If a parent Composer project has this package installed, the parent's autoloader is used and the plugin's own `vendor/` is never loaded, even if present. Otherwise the plugin loads its own `vendor/`; if that's absent and no Composer autoloader is loaded, an admin notice is shown.
 
 ### Feature-based composition
 `src/main.php` constructs an `Alley\WP\Features\Group` (from `alleyinteractive/wp-type-extensions`) containing `Feature` implementations and calls `boot()`. Each feature is a class in `src/features/` implementing `Alley\WP\Types\Feature` with a `boot(): void` method. **To add plugin behavior, create a new `Feature` class (via `npm run scaffold`) and register it in `main()`** — don't add hooks directly in procedural files.

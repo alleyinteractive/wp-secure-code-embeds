@@ -216,8 +216,9 @@ The plugin uses
 tag releases. Whenever a new version is detected in the root plugin's headers in
 the `wp-secure-code-embeds.php` file or in the `composer.json` file, the workflow will
 automatically build the plugin and tag it with a new version. The built tag will
-contain all the required front-end assets the plugin may require. This works
-well for publishing to WordPress.org or for submodule-ing.
+contain all the required front-end assets the plugin may require, but not a
+`vendor` directory: install the plugin with Composer so its PHP dependencies
+are resolved alongside the rest of the project's.
 
 When you are ready to release a new version of the plugin, you can run
 `npm run release`/`composer release` to start the process of setting up a new

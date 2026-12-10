@@ -30,9 +30,10 @@ define( 'WP_SECURE_CODE_EMBEDS_DIR', __DIR__ );
 /*
  * When a parent project installs this plugin with Composer, its autoloader
  * already covers the plugin and its dependencies, resolved against the rest
- * of the project. Release builds bundle a vendor directory; loading it as well
- * would register a second copy of each dependency, possibly at a version that
- * conflicts with the project's.
+ * of the project. If the plugin also has a vendor directory of its own (for
+ * example, a development checkout), loading it as well would register a second
+ * copy of each dependency, possibly at a version that conflicts with the
+ * project's.
  */
 $wp_secure_code_embeds_installed_by_parent = false;
 
@@ -65,7 +66,7 @@ if ( $wp_secure_code_embeds_installed_by_parent ) {
 			function () {
 				?>
 				<div class="notice notice-error">
-					<p><?php esc_html_e( 'Composer is not installed and wp-secure-code-embeds cannot load. Try using a `*-built` branch if the plugin is being loaded as a submodule.', 'wp-secure-code-embeds' ); ?></p>
+					<p><?php esc_html_e( 'wp-secure-code-embeds cannot load because its Composer dependencies are not installed. Install the plugin with Composer, or run `composer install --no-dev` in the plugin directory.', 'wp-secure-code-embeds' ); ?></p>
 				</div>
 				<?php
 			}
