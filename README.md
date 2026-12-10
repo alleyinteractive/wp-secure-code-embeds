@@ -26,6 +26,11 @@ You can install the package via Composer:
 composer require alleyinteractive/wp-secure-code-embeds
 ```
 
+Load the project's Composer autoloader before WordPress loads plugins, for
+example from `wp-config.php`. Release builds don't include a `vendor`
+directory, so the plugin relies on the project's autoloader for its
+dependencies.
+
 ## Usage
 
 Secure Code Embeds lets a site publish custom HTML, CSS, and JavaScript, such as

@@ -34,6 +34,11 @@ define( 'WP_SECURE_CODE_EMBEDS_DIR', __DIR__ );
  * example, a development checkout), loading it as well would register a second
  * copy of each dependency, possibly at a version that conflicts with the
  * project's.
+ *
+ * The project's autoloader must be registered before plugins load (for
+ * example, from wp-config.php). This check can't see an autoloader loaded
+ * later, such as from a theme, and release builds have no vendor directory to
+ * fall back on.
  */
 $wp_secure_code_embeds_installed_by_parent = false;
 
