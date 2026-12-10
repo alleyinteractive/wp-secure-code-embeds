@@ -27,8 +27,34 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 define( 'WP_SECURE_CODE_EMBEDS_DIR', __DIR__ );
 
+/*
+ * When a parent project installs this plugin with Composer, its autoloader
+ * already covers the plugin and its dependencies, resolved against the rest
+ * of the project. Release builds bundle a vendor directory; loading it as well
+ * would register a second copy of each dependency, possibly at a version that
+ * conflicts with the project's.
+ */
+$wp_secure_code_embeds_installed_by_parent = false;
+
+if ( class_exists( \Composer\InstalledVersions::class ) ) {
+	foreach ( \Composer\InstalledVersions::getAllRawData() as $wp_secure_code_embeds_installed ) {
+		if (
+			'alleyinteractive/wp-secure-code-embeds' !== $wp_secure_code_embeds_installed['root']['name']
+			&& isset( $wp_secure_code_embeds_installed['versions']['alleyinteractive/wp-secure-code-embeds'] )
+		) {
+			$wp_secure_code_embeds_installed_by_parent = true;
+			break;
+		}
+	}
+
+	unset( $wp_secure_code_embeds_installed );
+}
+
 // Check if Composer is installed (remove if Composer is not required for your plugin).
-if ( ! file_exists( __DIR__ . '/vendor/wordpress-autoload.php' ) ) {
+if ( $wp_secure_code_embeds_installed_by_parent ) {
+	// The parent project's autoloader is already loaded.
+	unset( $wp_secure_code_embeds_installed_by_parent );
+} elseif ( ! file_exists( __DIR__ . '/vendor/wordpress-autoload.php' ) ) {
 	// Will also check for the presence of an already loaded Composer autoloader
 	// to see if the Composer dependencies have been installed in a parent
 	// folder. This is useful for when the plugin is loaded as a Composer
