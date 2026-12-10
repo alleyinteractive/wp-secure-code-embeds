@@ -127,7 +127,7 @@ Meta is registered in PHP. `Code_Embed_Post_Type::register_meta()` registers the
 This plugin uses [Mantle](https://mantle.alley.com/) — Alley's WordPress framework — for its helpers, testing utilities, and support libraries. Prefer Mantle's APIs over hand-rolled equivalents when adding functionality:
 
 - **Testing:** Use Mantle Testkit (`Mantle\Testkit\Test_Case`) as the base, factories for fixture data (`static::factory()->post->create(...)`), HTTP testing helpers (`$this->get(...)`, `assertOk()`, etc.), request faking, and traits like `Prevent_Remote_Requests`, `Refresh_Database`, `Installs_Plugin`.
-- **Helpers:** `mantle-framework/support` (collections, `Str::*`, `Arr::*`) is only a dev dependency, through testkit, so use it in `tests/` only. Runtime code can't rely on it without adding it to `require`, which adds its Laravel dependencies to every release build and to every site that installs the plugin.
+- **Helpers:** `mantle-framework/support` (collections, `Str::*`, `Arr::*`) is only a dev dependency, through testkit, so use it in `tests/` only. Runtime code can't rely on it without adding it to `require`, which adds its Laravel dependencies to every site that installs the plugin.
 - **Database / Models:** Mantle's Eloquent-style models and query builders are preferred over raw `WP_Query` when data access gets complex.
 - **HTTP client, queues, events, scheduling:** Use Mantle's facades/services instead of re-implementing.
 
