@@ -18,6 +18,11 @@ use WP_Block_Type_Registry;
  */
 class CodeEmbedOutputTest extends TestCase {
 	/**
+	 * Body code that wptexturize() alters when it is not protected.
+	 */
+	protected const COMPARISON_SCRIPT = "<script>var a = 1, b = 2, c = true; if (a < b && c) { console.log('a \"quoted\" -- string...'); }</script>";
+
+	/**
 	 * Create a code embed entry.
 	 *
 	 * @param string $name   Unique name used in the head and body code.
@@ -65,6 +70,21 @@ class CodeEmbedOutputTest extends TestCase {
 		if ( ! WP_Block_Type_Registry::get_instance()->is_registered( 'wp-secure-code-embeds/code-embed' ) ) {
 			$this->markTestSkipped( 'Blocks are not built. Run `npm run build` first.' );
 		}
+	}
+
+	/**
+	 * Request a page and return its HTML as it would be sent to the browser.
+	 *
+	 * Mantle discards the template enhancement output buffer without
+	 * filtering it, so apply the filter core applies when it flushes that
+	 * buffer at the end of a real request.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	protected function request_page( int $post_id ): string {
+		$html = (string) $this->get( get_permalink( $post_id ) )->assertOk()->get_content();
+
+		return (string) apply_filters( 'wp_template_enhancement_output_buffer', $html, $html ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 
 	/**
@@ -235,15 +255,115 @@ class CodeEmbedOutputTest extends TestCase {
 			]
 		);
 
-		$response = $this->get( get_permalink( $page ) );
-		$response->assertOk();
-
-		$html = $response->get_content();
+		$html = $this->request_page( $page );
 		$head = substr( $html, 0, (int) strpos( $html, '</head>' ) );
 
 		$this->assertStringContainsString( '<style id="fullpage-head">.fullpage{color:red}</style>', $head );
 		$this->assertStringContainsString( '<script>var fullpage = 1 && 2;</script>', $html );
 		$this->assertMatchesRegularExpression( '/Above.*class="fullpage".*Below/s', $html );
+	}
+
+	/**
+	 * Create an entry whose body script would be broken by wptexturize().
+	 */
+	protected function create_comparison_embed(): int {
+		return static::factory()->post->create(
+			[
+				'post_type'   => 'secure_code_embed',
+				'post_status' => 'publish',
+				'meta_input'  => [ 'secure_code_embed_body' => self::COMPARISON_SCRIPT ],
+			]
+		);
+	}
+
+	public function test_body_code_is_not_altered_by_content_filters(): void {
+		$this->skip_unless_blocks_are_built();
+
+		$embed_id = $this->create_comparison_embed();
+		$page     = static::factory()->page->create( [ 'post_content' => $this->picker( $embed_id ) . $this->picker( $embed_id ) ] );
+
+		$this->go_to( get_permalink( $page ) );
+		$html = apply_filters( 'the_content', get_post( $page )->post_content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+
+		$this->assertNotSame( self::COMPARISON_SCRIPT, wptexturize( self::COMPARISON_SCRIPT ), 'The script should be one wptexturize() alters.' );
+		$this->assertSame( 2, substr_count( $html, self::COMPARISON_SCRIPT ) );
+		$this->assertStringNotContainsString( 'wp-secure-code-embeds:', $html );
+	}
+
+	public function test_body_code_is_protected_from_outer_filters_when_the_content_is_nested(): void {
+		$this->skip_unless_blocks_are_built();
+
+		$embed_id = $this->create_comparison_embed();
+		$page     = static::factory()->page->create( [ 'post_content' => $this->picker( $embed_id ) ] );
+
+		$this->go_to( get_permalink( $page ) );
+
+		// Apply the_content to the page from inside the_content, as a block that shows another post would.
+		$inner   = null;
+		$started = false;
+		add_filter(
+			'the_content',
+			function ( $content ) use ( $page, &$inner, &$started ) {
+				if ( ! $started ) {
+					$started  = true;
+					$inner    = apply_filters( 'the_content', get_post( $page )->post_content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+					$content .= $inner;
+				}
+
+				return $content;
+			},
+			9
+		);
+
+		$html = apply_filters( 'the_content', '<p>Outer</p>' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+
+		$this->assertStringContainsString( 'wp-secure-code-embeds:', (string) $inner );
+		$this->assertSame( 1, substr_count( $html, self::COMPARISON_SCRIPT ) );
+		$this->assertStringNotContainsString( 'wp-secure-code-embeds:', $html );
+	}
+
+	public function test_body_code_waits_for_the_template_output_buffer(): void {
+		$this->skip_unless_blocks_are_built();
+
+		$embed_id = $this->create_comparison_embed();
+		$page     = static::factory()->page->create( [ 'post_content' => $this->picker( $embed_id ) ] );
+
+		$this->go_to( get_permalink( $page ) );
+
+		ob_start();
+		ob_start( 'wp_finalize_template_enhancement_output_buffer', 0, PHP_OUTPUT_HANDLER_STDFLAGS ^ PHP_OUTPUT_HANDLER_FLUSHABLE );
+
+		$content = apply_filters( 'the_content', get_post( $page )->post_content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+
+		// Block themes run wptexturize() over the whole template after rendering it.
+		echo wptexturize( $content ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+
+		ob_end_flush();
+		$html = (string) ob_get_clean();
+
+		$this->assertStringContainsString( 'wp-secure-code-embeds:', $content );
+		$this->assertSame( 1, substr_count( $html, self::COMPARISON_SCRIPT ) );
+		$this->assertStringNotContainsString( 'wp-secure-code-embeds:', $html );
+	}
+
+	public function test_body_code_rendered_outside_the_content_is_not_held(): void {
+		$this->skip_unless_blocks_are_built();
+
+		$embed_id = $this->create_comparison_embed();
+
+		$this->assertStringContainsString( self::COMPARISON_SCRIPT, $this->render_picker( $embed_id, [ 'postType' => 'page' ] ) );
+	}
+
+	public function test_page_request_outputs_body_code_unaltered(): void {
+		$this->skip_unless_blocks_are_built();
+
+		$embed_id = $this->create_comparison_embed();
+		$page     = static::factory()->page->create( [ 'post_content' => $this->picker( $embed_id ) ] );
+
+		$html = $this->request_page( $page );
+
+		$this->assertStringContainsString( self::COMPARISON_SCRIPT, $html );
+		$this->assertStringNotContainsString( 'wp-secure-code-embeds:', $html );
 	}
 
 	public function test_editor_settings_list_the_allowed_post_types(): void {

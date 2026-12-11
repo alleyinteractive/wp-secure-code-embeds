@@ -64,14 +64,14 @@ npm run scaffold         # run @alleyinteractive/scaffolder (reads .scaffolder/)
 ```
 `.scaffolder/plugin-feature/` generates a new `Feature` class in `src/features/` plus a matching test in `tests/Feature/`.
 
-**Release:** `npm run release` bumps the version in `wp-secure-code-embeds.php` and pushes; GitHub Actions (`built-release.yml`) compiles and tags a `*-built` branch containing the front-end assets.
+**Release:** `npm run release` bumps the version in `wp-secure-code-embeds.php` and pushes; GitHub Actions (`built-release.yml`) compiles and tags a `*-built` branch containing the front-end assets. Built branches and tags don't include `vendor/` (`skip-composer-install`), so the plugin must be installed with Composer.
 
 ## Architecture
 
 ### Bootstrap flow
 `wp-secure-code-embeds.php` (the WordPress entry file) loads Composer's `vendor/wordpress-autoload.php` (from `alleyinteractive/composer-wordpress-autoloader`, which maps `Alley\WP\Secure_Code_Embeds\` → `src/`), then requires `src/assets.php`, `src/functions.php`, `src/main.php` and calls `main()`.
 
-If `vendor/` is absent but a parent project has already loaded Composer (i.e. the plugin is a Composer dependency), bootstrap continues silently; otherwise an admin notice is shown.
+If a parent Composer project has this package installed, the parent's autoloader is used and the plugin's own `vendor/` is never loaded, even if present. Otherwise the plugin loads its own `vendor/`; if that's absent and no Composer autoloader is loaded, an admin notice is shown.
 
 ### Feature-based composition
 `src/main.php` constructs an `Alley\WP\Features\Group` (from `alleyinteractive/wp-type-extensions`) containing `Feature` implementations and calls `boot()`. Each feature is a class in `src/features/` implementing `Alley\WP\Types\Feature` with a `boot(): void` method. **To add plugin behavior, create a new `Feature` class (via `npm run scaffold`) and register it in `main()`** — don't add hooks directly in procedural files.
@@ -89,6 +89,7 @@ The plugin's purpose: administrators author raw head/body code in a private post
 - `Code_Embed_Post_Type` — registers `secure_code_embed` and its head/body meta (labels included, revisioned), maps every capability (with `map_meta_cap` off) to `manage_secure_code_embeds`, locks its editor to the `code-embed-fields` block, and shows meta on the revisions screen.
 - `Code_Embed_Block_Settings` — passes the allowed post types to the picker block's editor script. The script checks them against the post open in the editor through the `blockEditor.__unstableCanInsertBlockType` filter, so insertion stays correct after in-editor navigation.
 - `Inject_Head_Content` — scans the page's content once per request with `WP_Block_Processor` (after a cheap `has_block()` check), following synced patterns, and prints each entry's head code once on `wp_head`. The picker stores the entry ID in a `ref` attribute, like `core/block`.
+- `Protect_Body_Code` — keeps `wptexturize()` and other content filters from altering body code. While `the_content` runs, each rendered picker block becomes an HTML comment placeholder. It's swapped back at the end of the outermost `the_content`, or, when core's template enhancement output buffer is active, in `wp_template_enhancement_output_buffer`, because block themes texturize the whole template after rendering it. Blocks rendered outside `the_content` aren't held.
 - Blocks: `blocks/code-embed` (picker; `render.php` decides whether body code is output) and `blocks/code-embed-fields` (editor-only, edits meta).
 
 Post type, meta keys, capability, and block names are string literals rather than shared constants.
@@ -126,7 +127,7 @@ Meta is registered in PHP. `Code_Embed_Post_Type::register_meta()` registers the
 This plugin uses [Mantle](https://mantle.alley.com/) — Alley's WordPress framework — for its helpers, testing utilities, and support libraries. Prefer Mantle's APIs over hand-rolled equivalents when adding functionality:
 
 - **Testing:** Use Mantle Testkit (`Mantle\Testkit\Test_Case`) as the base, factories for fixture data (`static::factory()->post->create(...)`), HTTP testing helpers (`$this->get(...)`, `assertOk()`, etc.), request faking, and traits like `Prevent_Remote_Requests`, `Refresh_Database`, `Installs_Plugin`.
-- **Helpers:** Use `mantle-framework/support` for collections (`collect()`), strings (`Str::*`), and arrays (`Arr::*`).
+- **Helpers:** `mantle-framework/support` (collections, `Str::*`, `Arr::*`) is only a dev dependency, through testkit, so use it in `tests/` only. Runtime code can't rely on it without adding it to `require`, which adds its Laravel dependencies to every site that installs the plugin.
 - **Database / Models:** Mantle's Eloquent-style models and query builders are preferred over raw `WP_Query` when data access gets complex.
 - **HTTP client, queues, events, scheduling:** Use Mantle's facades/services instead of re-implementing.
 
