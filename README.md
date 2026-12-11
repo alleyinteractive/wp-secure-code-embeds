@@ -4,7 +4,7 @@ Contributors: alleyinteractive
 
 Tags: alleyinteractive, wp-secure-code-embeds
 
-Stable tag: 0.1.2
+Stable tag: 0.1.3
 
 Requires at least: 7.0
 
@@ -25,6 +25,11 @@ You can install the package via Composer:
 ```bash
 composer require alleyinteractive/wp-secure-code-embeds
 ```
+
+Load the project's Composer autoloader before WordPress loads plugins, for
+example from `wp-config.php`. Release builds don't include a `vendor`
+directory, so the plugin relies on the project's autoloader for its
+dependencies.
 
 ## Usage
 
@@ -216,8 +221,9 @@ The plugin uses
 tag releases. Whenever a new version is detected in the root plugin's headers in
 the `wp-secure-code-embeds.php` file or in the `composer.json` file, the workflow will
 automatically build the plugin and tag it with a new version. The built tag will
-contain all the required front-end assets the plugin may require. This works
-well for publishing to WordPress.org or for submodule-ing.
+contain all the required front-end assets the plugin may require, but not a
+`vendor` directory: install the plugin with Composer so its PHP dependencies
+are resolved alongside the rest of the project's.
 
 When you are ready to release a new version of the plugin, you can run
 `npm run release`/`composer release` to start the process of setting up a new

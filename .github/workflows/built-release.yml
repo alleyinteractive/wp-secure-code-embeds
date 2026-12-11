@@ -16,3 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: alleyinteractive/action-release@develop
+        with:
+          # Built branches and release tags ship without a vendor directory.
+          # Install the plugin with Composer so its dependencies resolve
+          # alongside the rest of the project's.
+          skip-composer-install: 'true'
