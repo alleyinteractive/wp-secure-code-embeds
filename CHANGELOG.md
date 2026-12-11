@@ -4,7 +4,7 @@ All notable changes to `Secure Code Embeds` will be documented in this file.
 
 ## Unreleased
 
-- Add syntax hilighting via the CodeMirror editor that ships with WordPress.
+- Add syntax highlighting via the CodeMirror editor that ships with WordPress.
 
 ## 0.1.3 - 2026-12-10
 
