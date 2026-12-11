@@ -17,7 +17,7 @@ A **skeleton/template WordPress plugin** maintained by Alley Interactive. Consum
 - Prefer Mantle APIs over custom implementations.
 - Ensure all PHP passes PHPStan level max.
 - Ensure all linting checks pass (phpcs/phpstan/rector for PHP; eslint/tsc for JS).
-- Post/term meta should be registered through `config/post-meta.json` and `config/term-meta.json` using `register_meta_from_file()`, not hard-coded in PHP.
+- Register post/term meta in PHP with `register_post_meta()`/`register_term_meta()`, in the feature that owns the object type.
 
 ## Common commands
 
@@ -52,8 +52,8 @@ composer lint:fix     # rector:fix + phpcbf
 composer serve        # wp-env start only (no webpack)
 ```
 
-Run a single PHPUnit test: `vendor/bin/phpunit --filter ExampleUnitTest`.
-Run a test suite: `vendor/bin/phpunit --testsuite Feature` or `--testsuite Unit`.
+Run a single PHPUnit test: `vendor/bin/phpunit --filter CodeEmbedOutputTest`.
+Run a test suite: `vendor/bin/phpunit --testsuite Feature`.
 
 **Scaffolding:**
 ```sh
@@ -64,14 +64,14 @@ npm run scaffold         # run @alleyinteractive/scaffolder (reads .scaffolder/)
 ```
 `.scaffolder/plugin-feature/` generates a new `Feature` class in `src/features/` plus a matching test in `tests/Feature/`.
 
-**Release:** `npm run release` bumps the version in `wp-secure-code-embeds.php` and pushes; GitHub Actions (`built-release.yml`) compiles and tags a `*-built` branch containing the front-end assets.
+**Release:** `npm run release` bumps the version in `wp-secure-code-embeds.php` and pushes; GitHub Actions (`built-release.yml`) compiles and tags a `*-built` branch containing the front-end assets. Built branches and tags don't include `vendor/` (`skip-composer-install`), so the plugin must be installed with Composer.
 
 ## Architecture
 
 ### Bootstrap flow
-`wp-secure-code-embeds.php` (the WordPress entry file) loads Composer's `vendor/wordpress-autoload.php` (from `alleyinteractive/composer-wordpress-autoloader`, which maps `Alley\WP\Secure_Code_Embeds\` → `src/`), then requires `src/assets.php`, `src/meta.php`, `src/main.php` and calls `main()`, `register_post_meta_from_defs()`, `register_term_meta_from_defs()`.
+`wp-secure-code-embeds.php` (the WordPress entry file) loads Composer's `vendor/wordpress-autoload.php` (from `alleyinteractive/composer-wordpress-autoloader`, which maps `Alley\WP\Secure_Code_Embeds\` → `src/`), then requires `src/assets.php`, `src/functions.php`, `src/main.php` and calls `main()`.
 
-If `vendor/` is absent but a parent project has already loaded Composer (i.e. the plugin is a Composer dependency), bootstrap continues silently; otherwise an admin notice is shown.
+If a parent Composer project has this package installed, the parent's autoloader is used and the plugin's own `vendor/` is never loaded, even if present. Otherwise the plugin loads its own `vendor/`; if that's absent and no Composer autoloader is loaded, an admin notice is shown.
 
 ### Feature-based composition
 `src/main.php` constructs an `Alley\WP\Features\Group` (from `alleyinteractive/wp-type-extensions`) containing `Feature` implementations and calls `boot()`. Each feature is a class in `src/features/` implementing `Alley\WP\Types\Feature` with a `boot(): void` method. **To add plugin behavior, create a new `Feature` class (via `npm run scaffold`) and register it in `main()`** — don't add hooks directly in procedural files.
@@ -80,6 +80,22 @@ Built-in features:
 - `Register_Block_Manifest` — registers blocks from the Gutenberg block manifest produced by `alley-build --blocks-manifest`. Handles WordPress 6.8+ (`wp_register_block_types_from_metadata_collection()`), 6.7 (`wp_register_block_metadata_collection()`), and older (individual `register_block_type()` calls) transparently.
 - `Load_Entries` — globs `build/**/index.php` and `require_once`s each. APCu caching is enabled in non-local environments (`cache: 'local' !== wp_get_environment_type()` in `main.php`); in local dev, the glob runs on every request.
 
+### Code embeds
+The plugin's purpose: administrators author raw head/body code in a private post type, and anyone who can edit pages places it with a picker block.
+
+- `src/functions.php` — `allowed_post_types()`, the single source for the `wp_secure_code_embeds_allowed_post_types` filter (default `[ 'page' ]`).
+- `src/class-code-embeds-rest-controller.php` — limits REST reads to users who can select entries.
+- `Authoring_Capability` — the single trust boundary: grants `manage_secure_code_embeds` to users with `manage_options`.
+- `Code_Embed_Post_Type` — registers `secure_code_embed` and its head/body meta (labels included, revisioned), maps every capability (with `map_meta_cap` off) to `manage_secure_code_embeds`, locks its editor to the `code-embed-fields` block, and shows meta on the revisions screen.
+- `Code_Embed_Block_Settings` — passes the allowed post types to the picker block's editor script. The script checks them against the post open in the editor through the `blockEditor.__unstableCanInsertBlockType` filter, so insertion stays correct after in-editor navigation.
+- `Inject_Head_Content` — scans the page's content once per request with `WP_Block_Processor` (after a cheap `has_block()` check), following synced patterns, and prints each entry's head code once on `wp_head`. The picker stores the entry ID in a `ref` attribute, like `core/block`.
+- `Protect_Body_Code` — keeps `wptexturize()` and other content filters from altering body code. While `the_content` runs, each rendered picker block becomes an HTML comment placeholder. It's swapped back at the end of the outermost `the_content`, or, when core's template enhancement output buffer is active, in `wp_template_enhancement_output_buffer`, because block themes texturize the whole template after rendering it. Blocks rendered outside `the_content` aren't held.
+- Blocks: `blocks/code-embed` (picker; `render.php` decides whether body code is output) and `blocks/code-embed-fields` (editor-only, edits meta).
+
+Post type, meta keys, capability, and block names are string literals rather than shared constants.
+
+Head and body code are intentionally stored and output without sanitization or escaping. Don't add either.
+
 ### Front-end entries
 Every directory under `entries/` is a webpack entry point compiled to `build/<name>/` with an `index.asset.php` dependency/version map. An optional `entries/<name>/index.php` is copied to `build/<name>/index.php` and auto-loaded by `Load_Entries` — that's how an entry registers/enqueues itself. Helpers in `src/assets.php` (`get_entry_asset_url`, `get_asset_dependency_array`, `get_asset_version`) read `index.asset.php` and resolve URLs.
 
@@ -87,14 +103,16 @@ Every directory under `entries/` is a webpack entry point compiled to `build/<na
 Dynamic blocks live in `blocks/<name>/` (scaffolded by `npm run create-block`).
 
 ### Meta
-`config/post-meta.json` and `config/term-meta.json` drive `register_meta_from_file()` from `mantle-framework/support`. Add meta by editing these JSON files — no PHP changes needed. Schema: `https://mantle.alley.com/schema/meta.json`.
+Meta is registered in PHP. `Code_Embed_Post_Type::register_meta()` registers the entry meta on `init`, after the post type, because meta with `revisions_enabled` requires its post type to support revisions.
 
 
 ### Tests
 - PSR-4: `Alley\WP\Secure_Code_Embeds\Tests\` → `tests/` (note: this is `autoload-dev`, not the runtime autoloader).
 - Base class: `tests/TestCase.php` extends `Mantle\Testkit\Test_Case` and uses `Prevent_Remote_Requests`. New tests should extend this, not `Test_Case` directly.
 - `tests/bootstrap.php` uses `Mantle\Testing\manager()` with `maybe_rsync_plugin()` — the test runner rsyncs this plugin into a WordPress install before booting.
-- Feature tests live in `tests/Feature/`; unit tests in `tests/Unit/`. The feature scaffolder generates tests into `tests/Feature/`.
+- Tests live in `tests/Feature/`. Add a `tests/Unit/` directory and a matching `<testsuite>` in `phpunit.xml` if unit tests are needed. The feature scaffolder generates tests into `tests/Feature/`.
+- Run `npm run build` before PHP tests; block rendering tests skip when blocks aren't built.
+- When the plugin sits inside another WordPress install, Mantle boots that install instead of a fresh one. Copy the plugin outside it (excluding `node_modules`) and run `WP_CORE_DIR=/some/tmp/wordpress vendor/bin/phpunit` there.
 
 ## Conventions to respect
 
@@ -109,7 +127,7 @@ Dynamic blocks live in `blocks/<name>/` (scaffolded by `npm run create-block`).
 This plugin uses [Mantle](https://mantle.alley.com/) — Alley's WordPress framework — for its helpers, testing utilities, and support libraries. Prefer Mantle's APIs over hand-rolled equivalents when adding functionality:
 
 - **Testing:** Use Mantle Testkit (`Mantle\Testkit\Test_Case`) as the base, factories for fixture data (`static::factory()->post->create(...)`), HTTP testing helpers (`$this->get(...)`, `assertOk()`, etc.), request faking, and traits like `Prevent_Remote_Requests`, `Refresh_Database`, `Installs_Plugin`.
-- **Helpers:** Use `mantle-framework/support` for collections (`collect()`), strings (`Str::*`), arrays (`Arr::*`), and meta registration (`register_meta_from_file()`).
+- **Helpers:** `mantle-framework/support` (collections, `Str::*`, `Arr::*`) is only a dev dependency, through testkit, so use it in `tests/` only. Runtime code can't rely on it without adding it to `require`, which adds its Laravel dependencies to every site that installs the plugin.
 - **Database / Models:** Mantle's Eloquent-style models and query builders are preferred over raw `WP_Query` when data access gets complex.
 - **HTTP client, queues, events, scheduling:** Use Mantle's facades/services instead of re-implementing.
 
