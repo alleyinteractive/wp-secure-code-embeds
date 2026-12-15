@@ -2,6 +2,10 @@
 
 All notable changes to `Secure Code Embeds` will be documented in this file.
 
+## Unreleased
+
+- Add syntax highlighting via the CodeMirror editor that ships with WordPress.
+
 ## 0.1.3 - 2026-12-10
 
 - Release builds no longer include a `vendor` directory. Install the plugin with Composer; copying a built branch or tag into a site without Composer is no longer supported.
