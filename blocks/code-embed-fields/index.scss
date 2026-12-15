@@ -14,6 +14,16 @@
   .components-notice {
     margin: 0;
   }
+
+  // Match the help text under each field. The canvas uses the theme's styles,
+  // so set the font explicitly.
+  .wp-secure-code-embeds-code-editor-instructions {
+    color: #757575;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen-Sans, Ubuntu, Cantarell, 'Helvetica Neue', sans-serif;
+    font-size: 12px;
+    font-style: normal;
+    margin: 0;
+  }
 }
 
 .wp-secure-code-embeds-code-editor__editor {

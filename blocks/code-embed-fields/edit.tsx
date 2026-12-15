@@ -1,9 +1,10 @@
 import { useBlockProps } from '@wordpress/block-editor';
 import { Notice } from '@wordpress/components';
 import { useEntityProp } from '@wordpress/core-data';
+import { useId } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
-import CodeEditorControl from './code-editor-control';
+import CodeEditorControl, { CodeEditorInstructions } from './code-editor-control';
 
 import './index.scss';
 
@@ -30,6 +31,7 @@ type CodeEmbedMeta = Record<string, unknown>;
 export default function Edit({ context: { postId, postType = 'secure_code_embed' } }: EditProps) {
   const [rawMeta, setMeta] = useEntityProp('postType', postType, 'meta', postId);
   const meta = rawMeta as CodeEmbedMeta | undefined;
+  const instructionsId = `wp-secure-code-embeds-code-editor-instructions-${useId()}`;
 
   const getValue = (key: string): string => {
     const value = meta?.[key];
@@ -46,11 +48,13 @@ export default function Edit({ context: { postId, postType = 'secure_code_embed'
           'wp-secure-code-embeds',
         )}
       </Notice>
+      <CodeEditorInstructions id={instructionsId} />
       <CodeEditorControl
         help={__(
           'Output in the document <head> of every page that includes this code embed, once per page. Use it for CSS, web fonts, and scripts that must load before the page body.',
           'wp-secure-code-embeds',
         )}
+        instructionsId={instructionsId}
         label={__('Head content', 'wp-secure-code-embeds')}
         minLines={12}
         onChange={(value: string) => setValue(HEAD_META_KEY, value)}
@@ -61,6 +65,7 @@ export default function Edit({ context: { postId, postType = 'secure_code_embed'
           'Output wherever the Code Embed block is placed on a page.',
           'wp-secure-code-embeds',
         )}
+        instructionsId={instructionsId}
         label={__('Body content', 'wp-secure-code-embeds')}
         minLines={24}
         onChange={(value: string) => setValue(BODY_META_KEY, value)}

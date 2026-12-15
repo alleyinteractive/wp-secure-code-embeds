@@ -1,4 +1,5 @@
 import { BaseControl, TextareaControl } from '@wordpress/components';
+import { focus } from '@wordpress/dom';
 import { useEffect, useId, useRef } from '@wordpress/element';
 import type { CSSProperties } from 'react';
 import { __ } from '@wordpress/i18n';
@@ -32,6 +33,7 @@ declare global {
 
 interface CodeEditorControlProps {
   help: string;
+  instructionsId?: string;
   label: string;
   minLines: number;
   onChange: (value: string) => void;
@@ -44,7 +46,7 @@ interface CodeEditorControlProps {
  * @return Settings, or null if the code editor isn't available or the user
  *         turned off syntax highlighting in their profile.
  */
-function getCodeEditorSettings(): CodeEditorSettings | null {
+export function getCodeEditorSettings(): CodeEditorSettings | null {
   const settings = window.wpSecureCodeEmbedsCodeEditor;
 
   if (!settings || !window.wp?.codeEditor) {
@@ -55,12 +57,50 @@ function getCodeEditorSettings(): CodeEditorSettings | null {
 }
 
 /**
+ * Focus the next or previous tabbable element after an element. The block
+ * editor canvas is an iframe, so when nothing is left inside it, keep looking
+ * from the iframe in the parent document, as the browser's own Tab key would.
+ *
+ * The block editor puts an empty tabbable element on each side of the canvas
+ * that sends focus back to the selected block. If an element doesn't keep
+ * focus, keep looking past it.
+ *
+ * @param element   The element to start from.
+ * @param direction Which way to move focus.
+ */
+function focusTabbable(element: Element, direction: 'next' | 'previous'): void {
+  let current: Element | null = element;
+
+  while (current) {
+    const target: HTMLElement | undefined = direction === 'next'
+      ? focus.tabbable.findNext(current)
+      : focus.tabbable.findPrevious(current);
+
+    if (!target) {
+      current = current.ownerDocument.defaultView?.frameElement ?? null;
+    } else {
+      target.focus();
+
+      if (target.ownerDocument.activeElement === target) {
+        return;
+      }
+
+      current = target;
+    }
+  }
+}
+
+/**
  * A code field that uses the code editor that ships with WordPress
  * (CodeMirror), with syntax highlighting, line numbers, and linting. Falls
  * back to a textarea when the code editor isn't available.
+ *
+ * The editor traps the Tab key, so place CodeEditorInstructions before the
+ * first editor and pass its ID as instructionsId.
  */
 export default function CodeEditorControl({
   help,
+  instructionsId,
   label,
   minLines,
   onChange,
@@ -89,11 +129,21 @@ export default function CodeEditorControl({
         // Grow with the content instead of scrolling inside a fixed height.
         viewportMargin: Infinity,
       },
+      // Core's defaults do nothing, so Esc then Tab would trap focus.
+      onTabNext: (editor: CodeMirrorEditor) => {
+        focusTabbable(editor.getInputField(), 'next');
+      },
+      onTabPrevious: (editor: CodeMirrorEditor) => {
+        focusTabbable(editor.getInputField(), 'previous');
+      },
     });
 
     const input = codemirror.getInputField();
     input.setAttribute('aria-labelledby', `${id}-label`);
-    input.setAttribute('aria-describedby', `${id}-help`);
+    input.setAttribute(
+      'aria-describedby',
+      [`${id}-help`, instructionsId].filter(Boolean).join(' '),
+    );
 
     codemirror.on('change', (editor) => onChangeRef.current(editor.getValue()));
     editorRef.current = codemirror;
@@ -134,14 +184,7 @@ export default function CodeEditorControl({
       __nextHasNoMarginBottom
       className="wp-secure-code-embeds-code-editor"
       help={(
-        <span id={`${id}-help`}>
-          {help}
-          {' '}
-          {__(
-            'In the editing area, the Tab key enters a tab character. To move away from this area, press the Esc key followed by the Tab key.',
-            'wp-secure-code-embeds',
-          )}
-        </span>
+        <span id={`${id}-help`}>{help}</span>
       )}
       id={id}
     >
@@ -155,5 +198,25 @@ export default function CodeEditorControl({
         <textarea defaultValue={value} id={id} ref={textareaRef} />
       </div>
     </BaseControl>
+  );
+}
+
+/**
+ * Keyboard instructions for the code editor, shown once before the first
+ * editor. Renders nothing when the code editor isn't available, because the
+ * textarea fallback doesn't trap the Tab key.
+ */
+export function CodeEditorInstructions({ id }: { id: string }) {
+  if (!getCodeEditorSettings()) {
+    return null;
+  }
+
+  return (
+    <p className="wp-secure-code-embeds-code-editor-instructions" id={id}>
+      {__(
+        'In the code editing areas, the Tab key enters a tab character. To move away from an editing area, press the Esc key followed by the Tab key.',
+        'wp-secure-code-embeds',
+      )}
+    </p>
   );
 }
