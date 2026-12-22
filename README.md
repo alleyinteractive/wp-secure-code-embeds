@@ -68,6 +68,14 @@ compared and rolled back from the revisions screen.
 Entries are private: they have no front-end URL, archive, or search results,
 and they belong to a single site on multisite.
 
+#### Working with a coding agent
+
+[docs/embed-authoring-guide.md](docs/embed-authoring-guide.md) tells a coding
+agent how to divide its code between the two fields and how the code is output.
+The code embed editor links to the installed copy of the file and has a **Copy
+instructions** button for pasting it into an agent's chat. Update the guide
+whenever storage or output changes.
+
 ### Placing a code embed
 
 Insert the **Code Embed** block on a page and select an entry. The block can be

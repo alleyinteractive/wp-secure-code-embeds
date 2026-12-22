@@ -24,6 +24,20 @@
     font-style: normal;
     margin: 0;
   }
+
+  .wp-secure-code-embeds-authoring-guide {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen-Sans, Ubuntu, Cantarell, 'Helvetica Neue', sans-serif;
+    font-size: 13px;
+    gap: 8px 12px;
+
+    p {
+      font: inherit;
+      margin: 0;
+    }
+  }
 }
 
 .wp-secure-code-embeds-code-editor__editor {
