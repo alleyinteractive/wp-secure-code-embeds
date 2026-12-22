@@ -13,11 +13,12 @@ paste:
 1. **Head content**: CSS, web fonts, and JavaScript.
 2. **Body content**: the HTML markup.
 
-Either field can be left empty. An embed can have only head content, such as
-styles or a script for the whole page, or only body content, such as plain
-markup or a third-party embed snippet. Don't add filler code to use both. Tell
-the user which field to leave empty. An embed with only head content still has
-to be placed on a page to take effect, but shows nothing where it's placed.
+Either field can be empty; tell the user which. An embed with only head content
+still has to be placed on a page to take effect.
+
+If a field is too long to paste comfortably from your reply, save it as its own
+file instead, containing only what goes in that field, and explain how to copy
+its full contents.
 
 When you revise the code, give the full contents of each field that changed, not
 a partial snippet.
@@ -42,8 +43,11 @@ from the site's theme and plugins.
 
 ## Rules for reliable output
 
-- **Wait for the markup.** Head content is parsed before the body exists. Listen for
-  `DOMContentLoaded`, or use `<script type="module">`, which runs after the page is parsed.
+- **Use a module script.** Head content is parsed before the body exists. Put
+  JavaScript in `<script type="module">`, which runs after the page is parsed and
+  keeps its variables out of the global scope. Attach events in the script, since
+  `onclick` attributes can't call a module's functions. If you need a classic
+  script, wrap the code in a function and wait for `DOMContentLoaded`.
 - **Support more than one placement.** The same body content may appear several
   times on a page. Use classes instead of `id` attributes, and have the script
   set up every matching element. If something needs a unique ID, such as a form
@@ -52,12 +56,14 @@ from the site's theme and plugins.
   and start every selector with it. Don't style `body`, `:root`, or bare
   elements such as `h1` and `button`. Theme styles also apply to your markup, so
   set the properties that matter to the design.
-- **Scope the JavaScript.** Don't create global variables. A module script has
-  its own scope. In a classic script, wrap the code in a function. Only select
-  elements inside your container, and don't assume the page provides jQuery or
-  any other library.
+- **Scope the JavaScript.** Don't create global variables. Only select elements
+  inside your container, and don't assume the page provides jQuery or any other
+  library.
 - **Fit the space available.** The theme decides how wide the embed is. Use a
   fluid layout, and don't assume it fills the window.
+- **Make it accessible.** Everything must work with a keyboard and show visible
+  focus. Use semantic HTML and labels, keep text contrast at WCAG AA or better,
+  and honor `prefers-reduced-motion`.
 - **Keep it self-contained.** The fields can't store separate files. Put CSS and
   JavaScript inline, and load images, fonts, and libraries from full `https://`
   URLs. Relative paths such as `./app.js` won't work. Pin libraries to an exact
@@ -73,10 +79,24 @@ from the site's theme and plugins.
   warning on HTML lines indented with spaces. This only affects editing, not how
   the code runs.
 - **Never include secrets.** Everything in both fields is visible to anyone who
-  views the page. Leave out passwords, private API keys, and access tokens.
-- **Users can override these rules.** If a user asks for something contrary to a rule,
-  warn them of the risk but allow it. The exception is secrets, which must never be
-  included.
+  views the page. Leave out passwords, private API keys, and access tokens, even
+  if the user asks for them.
+- **Users can override the other rules.** If a user asks for something contrary to
+  one, warn them of the risk but allow it.
+
+## Test before delivering
+
+If you can run a browser, load the code in a test page that puts the head content
+in `<head>` and the body content in a `<div>`. Don't include the test page in what
+you deliver. Check that:
+
+- Two copies of the body content on the same page work independently.
+- The layout holds up in a narrow container, about 320 pixels wide, as well as a
+  wide one.
+- Every control works with the keyboard alone.
+- The browser console shows no errors.
+
+If you can't test it, tell the user what to check in the page preview.
 
 ## Example
 
@@ -112,7 +132,8 @@ Body content:
 ## Steps to give the user
 
 1. In the WordPress admin, open **Code Embeds** and add or edit an entry.
-2. Paste each code block into the field with the same name.
+2. Paste each code block, or the contents of each file, into the field with the
+   same name.
 3. Review the code, then publish the entry. Unpublished entries output nothing.
 4. Edit a page, insert the **Code Embed** block, and select the entry.
 5. Preview the page. The code doesn't run inside the editor.
