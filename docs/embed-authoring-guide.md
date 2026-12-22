@@ -68,6 +68,10 @@ from the site's theme and plugins.
 - **Don't rely on a server.** The plugin has no back end. Saving submissions or
   loading private data needs a separate service that accepts requests from the
   site's domain. Say so if the request depends on one.
+- **Indent with tabs.** Use one tab per level in HTML, CSS, and JavaScript, with
+  no spaces mixed in. The WordPress code editor indents with tabs, and shows a
+  warning on HTML lines indented with spaces. This only affects editing, not how
+  the code runs.
 - **Never include secrets.** Everything in both fields is visible to anyone who
   views the page. Leave out passwords, private API keys, and access tokens.
 - **Users can override these rules.** If a user asks for something contrary to a rule,
@@ -80,19 +84,19 @@ Head content:
 
 ```html
 <style>
-  .acme-counter { padding: 1rem; border: 1px solid #ccc; }
-  .acme-counter .acme-counter__button { font: inherit; padding: 0.5rem 1rem; }
+	.acme-counter { padding: 1rem; border: 1px solid #ccc; }
+	.acme-counter .acme-counter__button { font: inherit; padding: 0.5rem 1rem; }
 </style>
 <script type="module">
-  document.querySelectorAll('.acme-counter').forEach((counter) => {
-    const output = counter.querySelector('.acme-counter__value');
-    let count = 0;
+	document.querySelectorAll('.acme-counter').forEach((counter) => {
+		const output = counter.querySelector('.acme-counter__value');
+		let count = 0;
 
-    counter.querySelector('.acme-counter__button').addEventListener('click', () => {
-      count += 1;
-      output.textContent = count;
-    });
-  });
+		counter.querySelector('.acme-counter__button').addEventListener('click', () => {
+			count += 1;
+			output.textContent = count;
+		});
+	});
 </script>
 ```
 
@@ -100,8 +104,8 @@ Body content:
 
 ```html
 <div class="acme-counter">
-  <p>Clicks: <span class="acme-counter__value" aria-live="polite">0</span></p>
-  <button class="acme-counter__button" type="button">Add one</button>
+	<p>Clicks: <span class="acme-counter__value" aria-live="polite">0</span></p>
+	<button class="acme-counter__button" type="button">Add one</button>
 </div>
 ```
 
