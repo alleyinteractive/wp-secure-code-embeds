@@ -4,6 +4,7 @@ import { useEntityProp } from '@wordpress/core-data';
 import { useId } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
+import AuthoringGuide from './authoring-guide';
 import CodeEditorControl, { CodeEditorInstructions } from './code-editor-control';
 
 import './index.scss';
@@ -48,6 +49,7 @@ export default function Edit({ context: { postId, postType = 'secure_code_embed'
           'wp-secure-code-embeds',
         )}
       </Notice>
+      <AuthoringGuide />
       <CodeEditorInstructions id={instructionsId} />
       <CodeEditorControl
         help={__(

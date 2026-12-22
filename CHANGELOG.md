@@ -5,6 +5,7 @@ All notable changes to `Secure Code Embeds` will be documented in this file.
 ## Unreleased
 
 - Add syntax highlighting via the CodeMirror editor that ships with WordPress.
+- Add instructions for coding agents that write embed code, with a link and a copy button in the code embed editor.
 
 ## 0.1.3 - 2026-12-10
 
