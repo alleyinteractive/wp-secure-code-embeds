@@ -8,7 +8,7 @@
  * Author URI: https://github.com/alleyinteractive/wp-secure-code-embeds
  * Requires at least: 7.0
  * Requires PHP: 8.4
- * Tested up to: 7.1
+ * Tested up to: 7.2
  *
  * Text Domain: wp-secure-code-embeds
  * Domain Path: /languages/
